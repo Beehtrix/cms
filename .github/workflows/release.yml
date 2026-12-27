@@ -67,16 +67,18 @@ jobs:
       - name: Read the release notes
         id: notes
         run: |
+          # A section ends at the next version; a comment in a code block can start with "## " too.
           notes=$(awk -v heading="## $VERSION" \
-            '$0 == heading { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md)
+            '$0 == heading { on = 1; next } /^## ([0-9]|Unreleased$)/ { on = 0 } on' CHANGELOG.md)
           if [ -z "$notes" ]; then
             echo "CHANGELOG.md has no notes under \"## $VERSION\""
             exit 1
           fi
+          delimiter=$(uuidgen)
           {
-            echo "notes<<END_OF_NOTES"
+            echo "notes<<$delimiter"
             echo "$notes"
-            echo "END_OF_NOTES"
+            echo "$delimiter"
           } >>"$GITHUB_OUTPUT"
       - run: pnpm install --frozen-lockfile
       # The crate embeds the admin bundle, and the packages publish their build output.
