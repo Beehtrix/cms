@@ -167,8 +167,10 @@ function BackupBanner({ form }: { form: LeafForm }) {
 /** The guard of a dirty form, rendered beside it. */
 function Guard({ form, title }: { form: LeafForm; title: string }) {
   const dirty = useFormState(form, (state) => state.dirty);
-  return useUnsavedGuard(dirty, title, () => {
-    form.discardChanges();
+  return useUnsavedGuard(dirty, title, {
+    onDiscard: () => {
+      form.discardChanges();
+    },
   });
 }
 
@@ -827,6 +829,10 @@ function Editor({
                 panel: slotView(slot),
               }))}
             title={title}
+            onOpenSlug={() => {
+              // Beside the preview the slug sits in the closed "Details".
+              if (pane.open) setDetailsOpen(true);
+            }}
             readOnly={readOnly}
             editShared={mayEdit}
             groupName={place?.group.name ?? ""}

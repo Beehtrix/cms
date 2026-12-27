@@ -18,6 +18,7 @@ import { useSchema } from "../../data/schema";
 import { useSession, type SessionData } from "../../data/session";
 import type { LeafForm } from "../../form/model";
 import { t } from "../../i18n";
+import { focusedElement } from "../../lib/focus";
 import { AlertDialog } from "../../ui/AlertDialog";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -160,6 +161,7 @@ function FormDialog({
   const [asking, setAsking] = useState(false);
   const keepRef = useRef<HTMLButtonElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
+  const saving = useRef(false);
   // A form opened from a leaf slot sends the slot's value for the field whose input is the slot's
   // leaf or site input, which it does not render; a form without that field gets neither
   // (admin-resources.md 11.3), since an action input denies unknown members.
@@ -169,10 +171,10 @@ function FormDialog({
     ),
   );
   const close = () => {
+    // Too late to discard, and the action may answer with a value that shows once.
+    if (result === null && saving.current) return;
     if (result === null && formRef.current?.dirty === true) {
-      // A press outside has already moved focus to the body, which is no place to return to.
-      const active = document.activeElement;
-      lastFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      lastFocus.current = focusedElement();
       setAsking(true);
       return;
     }
@@ -198,6 +200,9 @@ function FormDialog({
           idPrefix={idPrefix}
           onForm={(made) => {
             formRef.current = made;
+          }}
+          onSaving={(next) => {
+            saving.current = next;
           }}
           onDone={onDone}
           onError={onError}
