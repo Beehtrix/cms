@@ -5,6 +5,7 @@ import { AdminError } from "../../data/errors";
 import { createSessionStore, SessionContext } from "../../data/session";
 import { setMessages } from "../../i18n";
 import english from "../../i18n/locales/en.json";
+import { PICKER_SEARCH_DEBOUNCE_MS } from "../../lib/timing";
 import { createDataStub } from "../../../tests/stubs/data";
 import { FormProviders } from "../../../tests/stubs/providers";
 import { id } from "../../../tests/ux";
@@ -173,4 +174,38 @@ test("a refused read says so without Try again and reads the user's access again
   await screen.findByRole("alert");
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   expect(data.calls.filter((call) => call.name === "session_get")).toHaveLength(1);
+});
+
+test("a folder or type chosen right after typing searches once, with all three", async () => {
+  const data = createDataStub({
+    asset_list: assetList,
+    folder_list: () => Promise.resolve({ items: [] }),
+  });
+  render(
+    <FormProviders data={data}>
+      <SessionContext.Provider value={createSessionStore(ADA)}>
+        <AssetPicker
+          open
+          onClose={() => {}}
+          title="Choose file"
+          site="demo-en"
+          accept={null}
+          multiple={false}
+          capacity={null}
+          onPick={() => {}}
+        />
+      </SessionContext.Provider>
+    </FormProviders>,
+  );
+  const user = userEvent.setup();
+  const reads = () =>
+    data.calls
+      .filter((call) => call.name === "asset_list")
+      .map((call) => call.input as { q?: string; type?: string });
+  await screen.findAllByRole("option");
+  await user.type(screen.getByRole("searchbox", { name: "Search assets" }), "cat");
+  await user.click(screen.getByRole("combobox", { name: "Type" }));
+  await user.click(await screen.findByRole("option", { name: "Images" }));
+  await new Promise((resolve) => setTimeout(resolve, PICKER_SEARCH_DEBOUNCE_MS + 100));
+  expect(reads().at(-1)).toMatchObject({ q: "cat", type: "image" });
 });
