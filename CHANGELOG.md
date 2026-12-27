@@ -18,6 +18,10 @@ version. The notes of the alpha versions are on
 - "Save and publish" on a narrow screen closes the preview when something is wrong, so that you see what to correct ([#92](https://github.com/oxleaf/cms/pull/92)).
 - Keyboard focus returns to where you were after "Discard changes?" and after a failed search ([#89](https://github.com/oxleaf/cms/pull/89), [#90](https://github.com/oxleaf/cms/pull/90), [#95](https://github.com/oxleaf/cms/pull/95)).
 
+### Starters
+
+- `npm create oxleaf` shows the current Oxleaf logo, and a new site has it as its favicon. An existing site can take the new [`favicon.svg`](https://github.com/oxleaf/cms/blob/main/docs/brand/favicon.svg) ([#95](https://github.com/oxleaf/cms/pull/95)).
+
 ## 0.1.0-beta.2
 
 This beta lets agents upload assets over MCP and gives editors a video editor in the admin, with videos in rich text.
