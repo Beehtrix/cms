@@ -6,6 +6,13 @@ version. The notes of the alpha versions are on
 
 ## Unreleased
 
+### Upgrading from 0.1.0-beta.2
+
+- Move your app to Laravel Rust 0.7 first and follow its [upgrade guide](https://github.com/laravel/rust-framework/blob/v0.7.0/docs/upgrade.md) for 0.6.0 and 0.7.0. Then set `oxleaf = "=0.1.0-beta.3"` and use `0.1.0-beta.3` for `@oxleaf/core` and your Vue or React adapter. There are no database migrations in Oxleaf.
+- Check your own models: Laravel Rust 0.6 changed a few plurals, so a model such as `Feedback` or `Medium` reads another table unless you name it.
+- If your environment sets `ASSET_URL`, pages now load their Vite build from it. Upload the build there first, or remove the variable.
+- Do you use `oxleaf-commerce`? Its `0.1.0-alpha.7` needs Laravel Rust 0.5. Wait for its next release and upgrade both together.
+
 ### Admin
 
 - Edits no longer disappear or overwrite someone else's. Unsaved role assignments stay when you look at another tab of a user, text typed while a save runs stays, and saving a record that someone changed in the meantime shows the conflict ([#92](https://github.com/oxleaf/cms/pull/92), [#95](https://github.com/oxleaf/cms/pull/95)).
@@ -21,6 +28,10 @@ version. The notes of the alpha versions are on
 ### Starters
 
 - `npm create oxleaf` shows the current Oxleaf logo, and a new site has it as its favicon. An existing site can take the new [`favicon.svg`](https://github.com/oxleaf/cms/blob/main/docs/brand/favicon.svg) ([#95](https://github.com/oxleaf/cms/pull/95)).
+
+### Framework
+
+- Oxleaf runs on Laravel Rust 0.7.0 ([#96](https://github.com/oxleaf/cms/pull/96)).
 
 ## 0.1.0-beta.2
 
