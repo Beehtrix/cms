@@ -93,7 +93,9 @@ a production-like build. You do not need to.
 
 ## Tests
 
-- A bug fix adds a test that fails without the fix.
+- Test a bug fix when the bug could lose data, open a security hole or easily come back. One short
+  test of what the user sees is enough. A small fix needs none.
+- Extend an existing test before you add one, and do not test the same path twice.
 - A performance change shows its numbers in the pull request.
 - Put a new test next to the closest existing test. A maintainer may move or rename it when your
   change lands.

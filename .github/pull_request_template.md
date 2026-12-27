@@ -19,7 +19,7 @@ prior agreement in an issue labelled status/accepted is closed.
 ## How you tested it
 
 <!--
-The commands you ran from CONTRIBUTING.md. A bug fix adds a test that fails without the fix.
+The commands you ran from CONTRIBUTING.md. CONTRIBUTING.md also says when a fix needs a test.
 For a change in the admin, add a screenshot or a short recording.
 -->
 

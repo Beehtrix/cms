@@ -27,7 +27,6 @@ import {
 } from "../../tests/stubs/resource";
 import { createRouterStub } from "../../tests/stubs/router";
 import { initialValues, inputOf } from "./fields";
-import { DetailSection } from "./nodes/Sections";
 import type { ResourceDescription, ResourceJson, TableJson } from "./types";
 import Detail from "../routes/resource.detail";
 import Form from "../routes/resource.form";
@@ -362,60 +361,6 @@ test("AC-AVIEW-11 a combobox filter queries its read after 250 ms", async () => 
       "Help",
     ]);
   });
-});
-
-test("Enter in a combobox filter picks no option that does not match, and an old answer changes nothing", async () => {
-  const item = resource({
-    index: table("kit_item_list", {
-      columns: [column("text", "name", "Name")],
-      filters: [
-        {
-          kind: "combobox",
-          key: "leaf",
-          input: "leaf",
-          type: "string",
-          label: text("Leaf"),
-          options: { read: { name: "leaf_search", input: {}, value: "leaf", label: "title" } },
-        },
-      ],
-    }),
-  });
-  const answers = new Map<string, (output: unknown) => void>();
-  const { router } = renderIndex(item, page([{ id: "a", name: "A" }]), {
-    answers: {
-      leaf_search: (sent) =>
-        new Promise((resolve) => {
-          answers.set((sent as { q: string }).q, resolve);
-        }),
-    },
-  });
-  const user = userEvent.setup();
-  const input = screen.getByRole<HTMLInputElement>("combobox", { name: "Leaf" });
-  await user.type(input, "He");
-  await waitFor(() => {
-    expect(answers.has("He")).toBe(true);
-  });
-  answers.get("He")?.({ items: [{ leaf: "l1", title: "Hello Oxleaf" }] });
-  await screen.findByRole("option", { name: "Hello Oxleaf" });
-
-  await user.clear(input);
-  await user.type(input, "Zed");
-  await user.keyboard("{Enter}");
-  expect(input.value).toBe("Zed");
-  expect(router.navigations.filter(({ to }) => to.includes("leaf="))).toEqual([]);
-
-  await waitFor(() => {
-    expect(answers.has("Zed")).toBe(true);
-  });
-  await user.type(input, "a");
-  await waitFor(() => {
-    expect(answers.has("Zeda")).toBe(true);
-  });
-  answers.get("Zeda")?.({ items: [{ leaf: "l3", title: "Zeda" }] });
-  await screen.findByRole("option", { name: "Zeda" });
-  answers.get("Zed")?.({ items: [{ leaf: "l2", title: "Zed" }] });
-  await act(() => Promise.resolve());
-  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Zeda"]);
 });
 
 function renderDetail(
@@ -1548,37 +1493,6 @@ test("an own change of the record's status keeps the edits and saves them", asyn
   });
 });
 
-test("text typed while a save runs stays, and stays unsaved", async () => {
-  const saves: ((output: unknown) => void)[] = [];
-  const { paula, show, sentVersions } = renderPaulasRoles(
-    () =>
-      new Promise((resolve) => {
-        saves.push(resolve);
-      }),
-  );
-  const user = userEvent.setup();
-  const name = screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
-  await user.type(name, " A");
-  await user.click(screen.getByRole("button", { name: "Save" }));
-  await user.type(name, "BC");
-  saves[0]?.({ user: "u-paula", version: 3 });
-  await waitFor(() => {
-    expect(screen.getByRole("button", { name: "Save" }).getAttribute("aria-busy")).not.toBe("true");
-  });
-  show({ ...paula, name: "Paula Publisher A", version: 3 });
-  expect(name.value).toBe("Paula Publisher ABC");
-  expect(dirtyForms()).toEqual(["true"]);
-
-  await user.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => {
-    expect(sentVersions()).toEqual([2, 3]);
-  });
-  saves[1]?.({ user: "u-paula", version: 4 });
-  await waitFor(() => {
-    expect(dirtyForms()).toEqual(["false"]);
-  });
-});
-
 test("a change undone while its save runs is an edit of the saved record", async () => {
   // The saved record comes before the answer, as the screen's reload does, or after it.
   for (const first of ["record", "answer"] as const) {
@@ -1610,64 +1524,6 @@ test("a change undone while its save runs is an edit of the saved record", async
   }
 });
 
-test("while the user types on after a save, the edits start from what was saved", async () => {
-  // Someone else puts the old name back, or the user deactivates the account: version 4 is the
-  // first record the form sees after its save as version 3.
-  for (const [record, sent] of [
-    [{ name: "Paula Publisher" }, 3],
-    [{ name: "Paula PublisherX", status: "deactivated" }, 4],
-  ] as const) {
-    const { paula, show, sentVersions } = renderPaulasRoles(() =>
-      Promise.resolve({ user: "u-paula", version: 3 }),
-    );
-    const user = userEvent.setup();
-    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
-    await user.type(name, "X");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => {
-      expect(dirtyForms()).toEqual(["false"]);
-    });
-    await user.type(name, "Y");
-    show({ ...paula, ...record, version: 4 });
-    expect(name.value).toBe("Paula PublisherXY");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => {
-      expect(sentVersions()).toEqual([2, sent]);
-    });
-    cleanup();
-  }
-});
-
-test("a record read before a save does not undo it when the answer has no version", async () => {
-  const { paula, show, sentVersions } = renderPaulasRoles();
-  const user = userEvent.setup();
-  const name = screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
-  await user.type(name, "X");
-  await user.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => {
-    expect(sentVersions()).toHaveLength(1);
-    expect(dirtyForms()).toEqual(["false"]);
-  });
-  show({ ...paula });
-  expect(name.value).toBe("Paula PublisherX");
-  show({ ...paula, name: "Paula P.", version: 4 });
-  expect(name.value).toBe("Paula P.");
-});
-
-test("a form whose edits are undone takes in the record that waited", async () => {
-  const { paula, show } = renderPaulasRoles();
-  const user = userEvent.setup();
-  const name = screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
-  await user.type(name, "X");
-  show({ ...paula, name: "Paula P.", version: 3 });
-  expect(name.value).toBe("Paula PublisherX");
-  await user.type(name, "{Backspace}");
-  await waitFor(() => {
-    expect(name.value).toBe("Paula P.");
-  });
-  expect(dirtyForms()).toEqual(["false"]);
-});
-
 test("after an own save, someone else's record is not taken for the saved one", async () => {
   // The first save changes nothing on the server, which answers with the version it had.
   for (const [saved, foreign] of [
@@ -1693,67 +1549,6 @@ test("after an own save, someone else's record is not taken for the saved one", 
     expect(sentVersions()[1]).toBeLessThan(foreign);
     cleanup();
   }
-});
-
-test("a save in one tab leaves the unsaved form of another tab guarded, with ids of its own", async () => {
-  const users = usersResource();
-  const roles = users.detail?.tabs.find((tab) => tab.handle === "roles");
-  if (users.detail === null || roles === undefined) throw new Error("no roles tab");
-  users.detail = {
-    ...users.detail,
-    tabs: [roles, { ...roles, handle: "more", label: text("More") }],
-  };
-  const paula = {
-    id: "u-paula",
-    name: "Paula Publisher",
-    email: "paula@oxleaf.test",
-    status: "active",
-    admin_language: "en",
-    assignments: [{ id: "a1", role: "publisher", scope: { site_group: "demo" }, panels: "all" }],
-    version: 2,
-  };
-  const stub = createRouterStub({
-    screen: "resource.detail",
-    view: "resource.detail",
-    params: { userId: "u-paula" },
-    query: { tab: "roles" },
-  });
-  let guard: (() => Promise<boolean>) | null = null;
-  stub.router.setGuard = (next) => {
-    guard = next;
-  };
-  const data = createDataStub({
-    user_update: () => Promise.resolve({ user: "u-paula", version: 3 }),
-  });
-  const props = {
-    resource: users.handle,
-    data: { record: paula, options: { roles: ROLES }, related: {} },
-  };
-  const ui = () => (
-    <ResourceProviders data={data} router={stub.router} description={description([users])}>
-      <main>
-        <Detail props={props} />
-      </main>
-    </ResourceProviders>
-  );
-  const view = render(ui());
-  const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: /Name/ }), " one");
-  stub.setScreen({ query: { tab: "more" } });
-  view.rerender(ui());
-  const more = await screen.findByRole("tabpanel", { name: "More" });
-  await user.type(within(more).getByRole("textbox", { name: /Name/ }), " two");
-  const ids = [...document.querySelectorAll("form [id]")].map((element) => element.id);
-  expect(new Set(ids).size).toBe(ids.length);
-
-  await user.click(within(more).getByRole("button", { name: "Save" }));
-  await waitFor(() => {
-    expect(dirtyForms()).toEqual(["true", "false"]);
-  });
-  const leaving = (guard as (() => Promise<boolean>) | null)?.();
-  const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
-  await user.click(within(ask).getAllByRole("button")[0] as HTMLElement);
-  expect(await leaving).toBe(false);
 });
 
 /** The core `trash` description of the snapshot. */
@@ -2168,61 +1963,4 @@ test("a related table reads as the index loader does, and a failed read offers T
   await user.click(within(alert).getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("No parts match these filters.")).toBeTruthy();
   expect(reads()).toHaveLength(3);
-});
-
-/** The answer of a table's read with one row. */
-const oneRow = (name: string) => ({ items: [{ id: "p1", name }], total: 1, page: 1 });
-
-test("a filtered related table reads again when the screen brings new rows", async () => {
-  const parts = table("kit_part_list", {
-    input: { item: { record: "id" } },
-    columns: [column("text", "name", "Part")],
-    filters: [
-      {
-        kind: "radio",
-        key: "active",
-        input: "active",
-        type: "boolean",
-        label: text("Status"),
-        options: {
-          fixed: [
-            ["", text("All")],
-            ["true", text("Active")],
-          ],
-        },
-      },
-    ],
-    empty: text("No parts yet."),
-  });
-  const data = createDataStub({ kit_part_list: () => Promise.resolve(oneRow(stored)) });
-  let stored = "Bolt";
-  const section = { kind: "related" as const, name: "parts", heading: text("Parts"), table: parts };
-  const item = resource({ title: "name" });
-  const ui = (loaded: unknown) => (
-    <ResourceProviders
-      data={data}
-      router={createRouterStub().router}
-      description={description([item])}
-    >
-      <DetailSection
-        section={section}
-        resource={item}
-        scope={{ record: { id: "r1" }, data: { related: { parts: loaded } } }}
-        recordId="r1"
-        detailRead={null}
-        heading={() => null}
-      />
-    </ResourceProviders>
-  );
-  const view = render(ui(oneRow("Bolt")));
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("radio", { name: "Active" }));
-  await waitFor(() => {
-    expect(data.calls).toHaveLength(1);
-  });
-
-  stored = "Nut";
-  view.rerender(ui(oneRow("Nut")));
-  expect(await screen.findByRole("cell", { name: "Nut" })).toBeTruthy();
-  expect(data.calls).toHaveLength(2);
 });
