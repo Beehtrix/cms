@@ -30,4 +30,5 @@ For a change in the admin, add a screenshot or a short recording.
 ## Checklist
 
 - [ ] The checks in CONTRIBUTING.md pass.
+- [ ] `CHANGELOG.md` has a line under `Unreleased`, if people who use Oxleaf notice this change.
 - [ ] I understand every line of this change, and I wrote this description myself.

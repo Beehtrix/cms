@@ -42,7 +42,8 @@ Issues are not for feature requests or support questions.
 - A pull request lands with a merge commit once CI is green and a maintainer has approved it. Only
   the maintainers merge.
 - Releases are [SemVer](https://semver.org) tags on `main`: `v0.1.0-beta.2`, then
-  `v0.1.0`. The crates and the npm packages share one version.
+  `v0.1.0`. The crates and the npm packages share one version. The section of a version in
+  [CHANGELOG.md](CHANGELOG.md) becomes its release notes.
 
 ## Set up
 
@@ -104,6 +105,8 @@ agent.
 
 - Commit subjects follow [Conventional Commits](https://www.conventionalcommits.org), with the area
   in brackets: `fix(admin): keep the form when a tab switches`, `perf(content): …`, `docs: …`.
+- When people who use Oxleaf notice your change, add one short line under `Unreleased` in
+  [CHANGELOG.md](CHANGELOG.md): what changes for them, not how the code does it.
 - Write the pull request description yourself: what changes, why, and how you tested it.
 - A maintainer may land your pull request from their own machine after the full checks. Your
   commits keep your name.
