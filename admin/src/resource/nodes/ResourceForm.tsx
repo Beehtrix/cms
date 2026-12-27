@@ -132,15 +132,24 @@ export function ResourceForm(props: ResourceFormProps) {
   /** The record the form's edits are based on: a save sends its version. */
   const basis = useRef<unknown>(props.record);
   const latest = useRef<unknown>(props.record);
-  /** Whether the next newer record is the one this form saved. */
+  /** Whether the record this form saved is still to come. */
   const saved = useRef(false);
+  /** The version of that record, when the action's output says it. */
+  const savedVersion = useRef<unknown>(null);
+  const isSaved = (record: unknown): boolean =>
+    saved.current &&
+    (description.version === null ||
+      savedVersion.current === null ||
+      memberAt(record, description.version) === savedVersion.current);
   // The screen can read the record again under the form. A form without edits takes it in. One with
-  // edits stays based on its own record, so the server can tell that someone else was first.
+  // edits stays based on its own record, so the server can tell that someone else was first, unless
+  // the newer record is its own save or changes nothing the form holds, as another control of the
+  // screen does ("Deactivate user").
   const takeRecord = () => {
     const record = latest.current;
     if (sameRecord(fields, description.version, record, basis.current)) return;
     const edited = form.getState().dirty;
-    if (edited && !saved.current) return;
+    if (edited && !isSaved(record) && !sameRecord(fields, null, record, basis.current)) return;
     saved.current = false;
     basis.current = record;
     if (!edited) form.loadDocument({ slug: "", fields: initialValues(fields, record) }, 0);
@@ -155,7 +164,10 @@ export function ResourceForm(props: ResourceFormProps) {
   }, [props.record]);
   const values = useFieldValues(form);
   const dirty = useFormState(form, (state) => state.dirty);
-  const guard = useUnsavedGuard(props.guardTitle !== undefined && dirty, props.guardTitle ?? "");
+  const guard = useUnsavedGuard(props.guardTitle !== undefined && dirty, props.guardTitle ?? "", {
+    // Read when a navigation asks: the one that follows a save comes before the next render.
+    isDirty: () => form.getState().dirty,
+  });
   const roles = rolesOf(memberAt(scope.data, "options.roles"));
 
   const widgetProblem = (input: string): string | null => {
@@ -220,10 +232,8 @@ export function ResourceForm(props: ResourceFormProps) {
       });
       return;
     }
-    const sent: Record<string, unknown> = {
-      ...props.input,
-      ...inputOf(fields, form.values.fields),
-    };
+    const start = form.values.fields;
+    const sent: Record<string, unknown> = { ...props.input, ...inputOf(fields, start) };
     if (description.version !== null) {
       sent["base_version"] = memberAt(basis.current, description.version);
     }
@@ -234,12 +244,16 @@ export function ResourceForm(props: ResourceFormProps) {
     try {
       const output = await data.dispatchByName(description.action, sent);
       const changed = form.getState().dirty;
-      form.loadDocument({ slug: "", fields: form.values.fields }, 0);
+      // What was sent is saved; what was typed since then stays an edit.
+      const typed = form.values;
+      const stored = { slug: "", fields: start };
+      form.loadDocument(stored, 0);
+      if (typed.fields !== start) form.mergeWith(typed, stored, 0);
       // The saved record comes with the screen's reload, or came before this answer did.
       saved.current = changed;
+      savedVersion.current =
+        description.version === null ? null : (memberAt(output, description.version) ?? null);
       takeRecord();
-      // Saved: a navigation that follows must not ask about the edits.
-      if (props.guardTitle !== undefined) router.setGuard(null);
       await props.onDone(output, sent);
     } catch (error) {
       const failure =

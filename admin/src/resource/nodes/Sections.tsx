@@ -198,7 +198,8 @@ export function DetailSection({
           input={input}
           record={record}
           source={detailRead === null ? null : { ...detailRead, id: recordId }}
-          idPrefix={`section-${form.action}-`}
+          // Two tabs can have a form for the same action, and both stay in the document.
+          idPrefix={`${headingId}-`}
           guardTitle={textOf(resource.singular, textScope)}
           onDone={async (output, sent) => {
             if (form.success.toast !== null) {

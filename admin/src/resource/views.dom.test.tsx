@@ -1379,7 +1379,7 @@ test("AC-ASTATE-22 the user form's conflict offers Reload and Cancel, and Reload
 });
 
 /** Paula's roles, with a `show` that hands the screen a newer record, as a reload does. */
-function renderPaulasRoles() {
+function renderPaulasRoles(answer: Answer = () => Promise.resolve({ user: "u-paula" })) {
   const paula = {
     id: "u-paula",
     name: "Paula Publisher",
@@ -1396,7 +1396,7 @@ function renderPaulasRoles() {
     params: { userId: "u-paula" },
     query: { tab: "roles" },
   });
-  const data = createDataStub({ user_update: () => Promise.resolve({ user: "u-paula" }) });
+  const data = createDataStub({ user_update: answer });
   const ui = (record: unknown) => (
     <ResourceProviders data={data} router={router.router} description={description([users])}>
       <main>
@@ -1421,6 +1421,10 @@ function renderPaulasRoles() {
         .map((call) => (call.input as { base_version: number }).base_version),
   };
 }
+
+/** Which forms of the page have unsaved edits, in their order. */
+const dirtyForms = () =>
+  [...document.querySelectorAll("form")].map((element) => element.getAttribute("data-dirty"));
 
 const roleSelect = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Role" });
 
@@ -1473,6 +1477,139 @@ test("a second save goes on from the version of the first, whenever its record a
   await waitFor(() => {
     expect(sentVersions()).toEqual([2, 3]);
   });
+});
+
+test("an own change of the record's status keeps the edits and saves them", async () => {
+  const { paula, show, sentVersions } = renderPaulasRoles();
+  const user = userEvent.setup();
+  await user.selectOptions(roleSelect(), "editor");
+
+  // "Deactivate user" in the header raises the version, but changes nothing this form shows.
+  show({ ...paula, status: "deactivated", version: 3 });
+  expect(roleSelect().value).toBe("editor");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => {
+    expect(sentVersions()).toEqual([3]);
+  });
+});
+
+test("text typed while a save runs stays, and stays unsaved", async () => {
+  const saves: ((output: unknown) => void)[] = [];
+  const { paula, show, sentVersions } = renderPaulasRoles(
+    () =>
+      new Promise((resolve) => {
+        saves.push(resolve);
+      }),
+  );
+  const user = userEvent.setup();
+  const name = screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
+  await user.type(name, " A");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.type(name, "BC");
+  saves[0]?.({ user: "u-paula", version: 3 });
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Save" }).getAttribute("aria-busy")).not.toBe("true");
+  });
+  show({ ...paula, name: "Paula Publisher A", version: 3 });
+  expect(name.value).toBe("Paula Publisher ABC");
+  expect(dirtyForms()).toEqual(["true"]);
+
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => {
+    expect(sentVersions()).toEqual([2, 3]);
+  });
+  saves[1]?.({ user: "u-paula", version: 4 });
+  await waitFor(() => {
+    expect(dirtyForms()).toEqual(["false"]);
+  });
+});
+
+test("after an own save, someone else's record is not taken for the saved one", async () => {
+  // The first save changes nothing on the server, which answers with the version it had.
+  for (const [saved, foreign] of [
+    [2, 3],
+    [3, 4],
+  ] as const) {
+    const { paula, show, sentVersions } = renderPaulasRoles(() =>
+      Promise.resolve({ user: "u-paula", version: saved }),
+    );
+    const user = userEvent.setup();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
+    await user.type(name, " ");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sentVersions()).toEqual([2]);
+    });
+    await user.type(name, "!");
+    show({ ...paula, name: "Someone else's", version: foreign });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sentVersions()).toHaveLength(2);
+    });
+    expect(sentVersions()[1]).toBeLessThan(foreign);
+    cleanup();
+  }
+});
+
+test("a save in one tab leaves the unsaved form of another tab guarded, with ids of its own", async () => {
+  const users = usersResource();
+  const roles = users.detail?.tabs.find((tab) => tab.handle === "roles");
+  if (users.detail === null || roles === undefined) throw new Error("no roles tab");
+  users.detail = {
+    ...users.detail,
+    tabs: [roles, { ...roles, handle: "more", label: text("More") }],
+  };
+  const paula = {
+    id: "u-paula",
+    name: "Paula Publisher",
+    email: "paula@oxleaf.test",
+    status: "active",
+    admin_language: "en",
+    assignments: [{ id: "a1", role: "publisher", scope: { site_group: "demo" }, panels: "all" }],
+    version: 2,
+  };
+  const stub = createRouterStub({
+    screen: "resource.detail",
+    view: "resource.detail",
+    params: { userId: "u-paula" },
+    query: { tab: "roles" },
+  });
+  let guard: (() => Promise<boolean>) | null = null;
+  stub.router.setGuard = (next) => {
+    guard = next;
+  };
+  const data = createDataStub({
+    user_update: () => Promise.resolve({ user: "u-paula", version: 3 }),
+  });
+  const props = {
+    resource: users.handle,
+    data: { record: paula, options: { roles: ROLES }, related: {} },
+  };
+  const ui = () => (
+    <ResourceProviders data={data} router={stub.router} description={description([users])}>
+      <main>
+        <Detail props={props} />
+      </main>
+    </ResourceProviders>
+  );
+  const view = render(ui());
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox", { name: /Name/ }), " one");
+  stub.setScreen({ query: { tab: "more" } });
+  view.rerender(ui());
+  const more = await screen.findByRole("tabpanel", { name: "More" });
+  await user.type(within(more).getByRole("textbox", { name: /Name/ }), " two");
+  const ids = [...document.querySelectorAll("form [id]")].map((element) => element.id);
+  expect(new Set(ids).size).toBe(ids.length);
+
+  await user.click(within(more).getByRole("button", { name: "Save" }));
+  await waitFor(() => {
+    expect(dirtyForms()).toEqual(["true", "false"]);
+  });
+  const leaving = (guard as (() => Promise<boolean>) | null)?.();
+  const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+  await user.click(within(ask).getAllByRole("button")[0] as HTMLElement);
+  expect(await leaving).toBe(false);
 });
 
 /** The core `trash` description of the snapshot. */
