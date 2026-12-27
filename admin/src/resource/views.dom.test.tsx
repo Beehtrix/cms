@@ -1525,6 +1525,79 @@ test("text typed while a save runs stays, and stays unsaved", async () => {
   });
 });
 
+test("a change undone while its save runs is an edit of the saved record", async () => {
+  // The saved record comes before the answer, as the screen's reload does, or after it.
+  for (const first of ["record", "answer"] as const) {
+    const saves: ((output: unknown) => void)[] = [];
+    const { paula, show, sentVersions } = renderPaulasRoles(
+      () =>
+        new Promise((resolve) => {
+          saves.push(resolve);
+        }),
+    );
+    const user = userEvent.setup();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
+    await user.type(name, "X");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(name, "{Backspace}");
+    const saved = { ...paula, name: "Paula PublisherX", version: 3 };
+    if (first === "record") show(saved);
+    saves[0]?.({ user: "u-paula", version: 3 });
+    await waitFor(() => {
+      expect(dirtyForms()).toEqual(["true"]);
+    });
+    if (first === "answer") show(saved);
+    expect(name.value).toBe("Paula Publisher");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sentVersions()).toEqual([2, 3]);
+    });
+    cleanup();
+  }
+});
+
+test("while the user types on after a save, the edits start from what was saved", async () => {
+  // Someone else puts the old name back, or the user deactivates the account: version 4 is the
+  // first record the form sees after its save as version 3.
+  for (const [record, sent] of [
+    [{ name: "Paula Publisher" }, 3],
+    [{ name: "Paula PublisherX", status: "deactivated" }, 4],
+  ] as const) {
+    const { paula, show, sentVersions } = renderPaulasRoles(() =>
+      Promise.resolve({ user: "u-paula", version: 3 }),
+    );
+    const user = userEvent.setup();
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
+    await user.type(name, "X");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(dirtyForms()).toEqual(["false"]);
+    });
+    await user.type(name, "Y");
+    show({ ...paula, ...record, version: 4 });
+    expect(name.value).toBe("Paula PublisherXY");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(sentVersions()).toEqual([2, sent]);
+    });
+    cleanup();
+  }
+});
+
+test("a form whose edits are undone takes in the record that waited", async () => {
+  const { paula, show } = renderPaulasRoles();
+  const user = userEvent.setup();
+  const name = screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
+  await user.type(name, "X");
+  show({ ...paula, name: "Paula P.", version: 3 });
+  expect(name.value).toBe("Paula PublisherX");
+  await user.type(name, "{Backspace}");
+  await waitFor(() => {
+    expect(name.value).toBe("Paula P.");
+  });
+  expect(dirtyForms()).toEqual(["false"]);
+});
+
 test("after an own save, someone else's record is not taken for the saved one", async () => {
   // The first save changes nothing on the server, which answers with the version it had.
   for (const [saved, foreign] of [

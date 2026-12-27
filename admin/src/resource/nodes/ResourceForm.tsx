@@ -66,16 +66,10 @@ function inputOfPath(path: string): string {
   return path.split(/[.[]/)[0] ?? "";
 }
 
-/** Whether two records give a form the same start: the same version and the same values. */
-function sameRecord(
-  fields: FormJson["fields"],
-  version: FormJson["version"],
-  a: unknown,
-  b: unknown,
-): boolean {
-  if (a === b) return true;
-  if (version !== null && memberAt(a, version) !== memberAt(b, version)) return false;
-  return JSON.stringify(initialValues(fields, a)) === JSON.stringify(initialValues(fields, b));
+/** What a form's edits start from: a record's version, and its values as the action takes them. */
+interface Basis {
+  version: unknown;
+  input: string;
 }
 
 /** A resource form. */
@@ -129,41 +123,57 @@ export function ResourceForm(props: ResourceFormProps) {
     readonly { input: string; value: unknown; text: string }[]
   >([]);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  /** The record the form's edits are based on: a save sends its version. */
-  const basis = useRef<unknown>(props.record);
+  const basisOf = (version: unknown, held: Readonly<Record<string, unknown>>): Basis => ({
+    version,
+    input: JSON.stringify(inputOf(fields, held)),
+  });
+  const versionOf = (source: unknown): unknown =>
+    description.version === null ? null : (memberAt(source, description.version) ?? null);
   const latest = useRef<unknown>(props.record);
-  /** Whether the record this form saved is still to come. */
-  const saved = useRef(false);
-  /** The version of that record, when the action's output says it. */
-  const savedVersion = useRef<unknown>(null);
-  const isSaved = (record: unknown): boolean =>
-    saved.current &&
-    (description.version === null ||
-      savedVersion.current === null ||
-      memberAt(record, description.version) === savedVersion.current);
+  /** A save sends the version of its basis. */
+  const [basisRef] = useState(() => ({
+    current: basisOf(versionOf(props.record), initialValues(fields, props.record)),
+  }));
+  /** The record on the screen when the last save was sent: that save replaced it. */
+  const replaced = useRef<{ record: unknown } | null>(null);
+  const saving = useRef(false);
   // The screen can read the record again under the form. A form without edits takes it in. One with
   // edits stays based on its own record, so the server can tell that someone else was first, unless
-  // the newer record is its own save or changes nothing the form holds, as another control of the
-  // screen does ("Deactivate user").
+  // the newer record changes nothing the edits start from, as another control of the screen does
+  // ("Deactivate user").
   const takeRecord = () => {
+    // The end of the save looks at what came meanwhile: only then is it clear what was saved.
+    if (saving.current) return;
     const record = latest.current;
-    if (sameRecord(fields, description.version, record, basis.current)) return;
-    const edited = form.getState().dirty;
-    if (edited && !isSaved(record) && !sameRecord(fields, null, record, basis.current)) return;
-    saved.current = false;
-    basis.current = record;
-    if (!edited) form.loadDocument({ slug: "", fields: initialValues(fields, record) }, 0);
+    if (replaced.current?.record === record) return;
+    const held = initialValues(fields, record);
+    const next = basisOf(versionOf(record), held);
+    const { version, input } = basisRef.current;
+    // Read before the save, but shown after it.
+    if (typeof next.version === "number" && typeof version === "number" && next.version < version)
+      return;
+    if (form.getState().dirty) {
+      if (next.version === version || next.input === input) basisRef.current = next;
+      return;
+    }
+    basisRef.current = next;
+    if (JSON.stringify(held) !== JSON.stringify(form.values.fields))
+      form.loadDocument({ slug: "", fields: held }, 0);
   };
   const take = useRef(takeRecord);
   useEffect(() => {
     take.current = takeRecord;
   });
+  const dirty = useFormState(form, (state) => state.dirty);
   useEffect(() => {
     latest.current = props.record;
     take.current();
   }, [props.record]);
+  // Edits undone by hand: the form takes in what it kept waiting.
+  useEffect(() => {
+    if (!dirty) take.current();
+  }, [dirty]);
   const values = useFieldValues(form);
-  const dirty = useFormState(form, (state) => state.dirty);
   const guard = useUnsavedGuard(props.guardTitle !== undefined && dirty, props.guardTitle ?? "", {
     // Read when a navigation asks: the one that follows a save comes before the next render.
     isDirty: () => form.getState().dirty,
@@ -235,27 +245,34 @@ export function ResourceForm(props: ResourceFormProps) {
     const start = form.values.fields;
     const sent: Record<string, unknown> = { ...props.input, ...inputOf(fields, start) };
     if (description.version !== null) {
-      sent["base_version"] = memberAt(basis.current, description.version);
+      sent["base_version"] = basisRef.current.version;
     }
     busyRef.current = true;
     setBusy(true);
     setSummary([]);
     setWidgetRefusals([]);
     try {
-      const output = await data.dispatchByName(description.action, sent);
-      const changed = form.getState().dirty;
-      // What was sent is saved; what was typed since then stays an edit.
+      const shown = latest.current;
+      saving.current = true;
+      const output = await data.dispatchByName(description.action, sent).finally(() => {
+        saving.current = false;
+      });
+      replaced.current = { record: shown };
       const typed = form.values;
-      const stored = { slug: "", fields: start };
-      form.loadDocument(stored, 0);
-      if (typed.fields !== start) form.mergeWith(typed, stored, 0);
+      if (description.mode === "create" || typed.fields === start) {
+        form.loadDocument({ slug: "", fields: typed.fields }, 0);
+      } else {
+        // What was sent is saved; what was typed since then stays an edit.
+        const stored = { slug: "", fields: start };
+        form.loadDocument(stored, 0);
+        form.mergeWith(typed, stored, 0);
+      }
+      basisRef.current = basisOf(versionOf(output) ?? basisRef.current.version, start);
       // The saved record comes with the screen's reload, or came before this answer did.
-      saved.current = changed;
-      savedVersion.current =
-        description.version === null ? null : (memberAt(output, description.version) ?? null);
       takeRecord();
       await props.onDone(output, sent);
     } catch (error) {
+      takeRecord();
       const failure =
         error instanceof AdminError ? error : new AdminError("internal", 0, String(error));
       if (failure.kind === "validation_failed") {
@@ -301,10 +318,10 @@ export function ResourceForm(props: ResourceFormProps) {
     if (source === null || source === undefined) return;
     try {
       const record = await data.readByName(source.read, { [source.keyInput]: source.id });
-      basis.current = record;
+      const held = initialValues(fields, record);
+      basisRef.current = basisOf(versionOf(record), held);
       latest.current = record;
-      saved.current = false;
-      form.loadDocument({ slug: "", fields: initialValues(fields, record) }, 0);
+      form.loadDocument({ slug: "", fields: held }, 0);
       // The rows behind the form: a leaf slot's own, else the screen's.
       void (scope.slot?.reload?.() ?? router.reload());
     } catch (error) {
