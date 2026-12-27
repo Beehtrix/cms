@@ -364,6 +364,60 @@ test("AC-AVIEW-11 a combobox filter queries its read after 250 ms", async () => 
   });
 });
 
+test("Enter in a combobox filter picks no option that does not match, and an old answer changes nothing", async () => {
+  const item = resource({
+    index: table("kit_item_list", {
+      columns: [column("text", "name", "Name")],
+      filters: [
+        {
+          kind: "combobox",
+          key: "leaf",
+          input: "leaf",
+          type: "string",
+          label: text("Leaf"),
+          options: { read: { name: "leaf_search", input: {}, value: "leaf", label: "title" } },
+        },
+      ],
+    }),
+  });
+  const answers = new Map<string, (output: unknown) => void>();
+  const { router } = renderIndex(item, page([{ id: "a", name: "A" }]), {
+    answers: {
+      leaf_search: (sent) =>
+        new Promise((resolve) => {
+          answers.set((sent as { q: string }).q, resolve);
+        }),
+    },
+  });
+  const user = userEvent.setup();
+  const input = screen.getByRole<HTMLInputElement>("combobox", { name: "Leaf" });
+  await user.type(input, "He");
+  await waitFor(() => {
+    expect(answers.has("He")).toBe(true);
+  });
+  answers.get("He")?.({ items: [{ leaf: "l1", title: "Hello Oxleaf" }] });
+  await screen.findByRole("option", { name: "Hello Oxleaf" });
+
+  await user.clear(input);
+  await user.type(input, "Zed");
+  await user.keyboard("{Enter}");
+  expect(input.value).toBe("Zed");
+  expect(router.navigations.filter(({ to }) => to.includes("leaf="))).toEqual([]);
+
+  await waitFor(() => {
+    expect(answers.has("Zed")).toBe(true);
+  });
+  await user.type(input, "a");
+  await waitFor(() => {
+    expect(answers.has("Zeda")).toBe(true);
+  });
+  answers.get("Zeda")?.({ items: [{ leaf: "l3", title: "Zeda" }] });
+  await screen.findByRole("option", { name: "Zeda" });
+  answers.get("Zed")?.({ items: [{ leaf: "l2", title: "Zed" }] });
+  await act(() => Promise.resolve());
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Zeda"]);
+});
+
 function renderDetail(
   item: ResourceJson,
   record: unknown,
@@ -1582,6 +1636,22 @@ test("while the user types on after a save, the edits start from what was saved"
     });
     cleanup();
   }
+});
+
+test("a record read before a save does not undo it when the answer has no version", async () => {
+  const { paula, show, sentVersions } = renderPaulasRoles();
+  const user = userEvent.setup();
+  const name = screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ });
+  await user.type(name, "X");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => {
+    expect(sentVersions()).toHaveLength(1);
+    expect(dirtyForms()).toEqual(["false"]);
+  });
+  show({ ...paula });
+  expect(name.value).toBe("Paula PublisherX");
+  show({ ...paula, name: "Paula P.", version: 4 });
+  expect(name.value).toBe("Paula P.");
 });
 
 test("a form whose edits are undone takes in the record that waited", async () => {

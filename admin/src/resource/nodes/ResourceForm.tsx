@@ -136,8 +136,11 @@ export function ResourceForm(props: ResourceFormProps) {
   const [basisRef] = useState(() => ({
     current: basisOf(versionOf(props.record), initialValues(fields, props.record)),
   }));
-  /** The record on the screen when the last save was sent: that save replaced it. */
-  const replaced = useRef<{ record: unknown } | null>(null);
+  /**
+   * The record a save replaced, when the action's output has no version to know it by: the screen
+   * can still bring it, read before the save.
+   */
+  const replaced = useRef<Basis | null>(null);
   const saving = useRef(false);
   // The screen can read the record again under the form. A form without edits takes it in. One with
   // edits stays based on its own record, so the server can tell that someone else was first, unless
@@ -147,13 +150,15 @@ export function ResourceForm(props: ResourceFormProps) {
     // The end of the save looks at what came meanwhile: only then is it clear what was saved.
     if (saving.current) return;
     const record = latest.current;
-    if (replaced.current?.record === record) return;
     const held = initialValues(fields, record);
     const next = basisOf(versionOf(record), held);
     const { version, input } = basisRef.current;
     // Read before the save, but shown after it.
     if (typeof next.version === "number" && typeof version === "number" && next.version < version)
       return;
+    const old = replaced.current;
+    if (old !== null && next.version === old.version && next.input === old.input) return;
+    replaced.current = null;
     if (form.getState().dirty) {
       if (next.version === version || next.input === input) basisRef.current = next;
       return;
@@ -255,12 +260,13 @@ export function ResourceForm(props: ResourceFormProps) {
     setSummary([]);
     setWidgetRefusals([]);
     try {
-      const shown = latest.current;
+      const shown = basisOf(versionOf(latest.current), initialValues(fields, latest.current));
       saving.current = true;
       const output = await data.dispatchByName(description.action, sent).finally(() => {
         saving.current = false;
       });
-      replaced.current = { record: shown };
+      const savedVersion = versionOf(output);
+      replaced.current = savedVersion === null ? shown : null;
       const typed = form.values;
       if (description.mode === "create" || typed.fields === start) {
         form.loadDocument({ slug: "", fields: typed.fields }, 0);
@@ -270,7 +276,7 @@ export function ResourceForm(props: ResourceFormProps) {
         form.loadDocument(stored, 0);
         form.mergeWith(typed, stored, 0);
       }
-      basisRef.current = basisOf(versionOf(output) ?? basisRef.current.version, start);
+      basisRef.current = basisOf(savedVersion ?? basisRef.current.version, start);
       // The saved record comes with the screen's reload, or came before this answer did.
       takeRecord();
       await props.onDone(output, sent);

@@ -14,7 +14,7 @@ version. The notes of the alpha versions are on
 - A dialog stays open while it saves. Leaving halfway could lose a new agent token, which shows only once ([#THISPR](https://github.com/oxleaf/cms/pull/THISPR)).
 - Clearing the slug of a saved page shows an error. Before, the admin said that it was saved, while the page kept its old slug ([#88](https://github.com/oxleaf/cms/pull/88)).
 - When the admin, a picker or the search for a new parent page cannot load, you see the error and "Try again" instead of an empty screen or "Nothing found." ([#89](https://github.com/oxleaf/cms/pull/89), [#91](https://github.com/oxleaf/cms/pull/91), [#92](https://github.com/oxleaf/cms/pull/92)).
-- Pressing Enter while the search for a new parent page runs no longer picks a page that does not match ([#THISPR](https://github.com/oxleaf/cms/pull/THISPR)).
+- Pressing Enter while the search for a new parent page or a list filter runs no longer picks something that does not match ([#THISPR](https://github.com/oxleaf/cms/pull/THISPR)).
 - "Save and publish" on a narrow screen closes the preview when something is wrong, so that you see what to correct ([#92](https://github.com/oxleaf/cms/pull/92)).
 - Keyboard focus returns to where you were after "Discard changes?" and after a failed search ([#89](https://github.com/oxleaf/cms/pull/89), [#90](https://github.com/oxleaf/cms/pull/90), [#THISPR](https://github.com/oxleaf/cms/pull/THISPR)).
 
