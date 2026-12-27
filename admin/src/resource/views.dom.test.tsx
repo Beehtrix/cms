@@ -1171,6 +1171,35 @@ test("discarding a changed form opened from a row menu returns focus to the menu
   });
 });
 
+test("a press outside a changed form keeps track of the focus", async () => {
+  for (const choice of ["Discard", "Keep editing"] as const) {
+    renderIndex(
+      redirectsResource(),
+      page([redirectRow("r1", "/old-contact", { url: "/contact" })]),
+      { params: { site: "demo-en" } },
+    );
+    const user = userEvent.setup();
+    const menu = screen.getByRole("button", { name: "Actions for /old-contact" });
+    await user.click(menu);
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit redirect" });
+    const url = within(dialog).getByRole("textbox", { name: "URL" });
+    await user.type(url, "-us");
+    // The press takes the focus from the field before the dialog asks.
+    const backdrop = document.querySelector(
+      "[data-base-ui-portal] > [role=presentation].bg-overlay",
+    );
+    await user.click(backdrop as HTMLElement);
+    const ask = await screen.findByRole("alertdialog", { name: "Discard changes?" });
+    await user.click(within(ask).getByRole("button", { name: choice }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(document.activeElement).toBe(choice === "Discard" ? menu : url);
+    });
+    cleanup();
+  }
+});
+
 test("AC-AVIEW-35 Edit on a manual redirect starts from its target and sends the target alone", async () => {
   const { data, router } = renderIndex(
     redirectsResource(),

@@ -170,8 +170,9 @@ function FormDialog({
   );
   const close = () => {
     if (result === null && formRef.current?.dirty === true) {
-      lastFocus.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      // A press outside has already moved focus to the body, which is no place to return to.
+      const active = document.activeElement;
+      lastFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
       setAsking(true);
       return;
     }
@@ -207,7 +208,7 @@ function FormDialog({
           }
         />
       )}
-      {/* Inside the dialog: it returns focus to its opener only when focus is in its own tree. */}
+      {/* Inside the dialog, so that closing both returns focus to what opened the form. */}
       <AlertDialog
         open={asking}
         onOpenChange={(next) => {
