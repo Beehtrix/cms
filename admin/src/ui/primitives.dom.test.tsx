@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, expect, test } from "vitest";
 import { setMessages } from "../i18n";
@@ -60,6 +60,40 @@ test("an alert dialog inside a dialog covers that dialog", () => {
   const hit = document.elementFromPoint(left + width / 2, top + height / 2);
   expect(hit).not.toBeNull();
   expect(save.closest("[role=dialog]")?.contains(hit)).toBe(false);
+});
+
+test.each(["Probe menu", "Probe popover"])("the %s of a dialog opens above it", async (name) => {
+  cleanup();
+  render(
+    <>
+      {/* The classes that place the layers; the stylesheet is not loaded here. */}
+      <style>
+        {".fixed { position: fixed } .inset-0 { inset: 0 } " +
+          [20, 30, 40, 50].map((z) => `.z-${String(z)} { z-index: ${String(z)} }`).join(" ") +
+          ".top-0 { top: 0 } .right-0 { right: 0 } .h-full { height: 100% } .w-full { width: 100% }"}
+      </style>
+      <Dialog open onOpenChange={() => {}} title="Probe dialog" variant="sheet">
+        {name === "Probe menu" ? (
+          <Menu label={name} trigger={name} items={[{ label: "First", onSelect: () => {} }]} />
+        ) : (
+          <Popover trigger={<button type="button">{name}</button>} title="Probe title">
+            <button type="button">First</button>
+          </Popover>
+        )}
+      </Dialog>
+    </>,
+  );
+  await userEvent.setup().click(screen.getByRole("button", { name }));
+  const first = await screen.findByText("First");
+  await waitFor(() => {
+    const { left, top, width, height } = first.getBoundingClientRect();
+    const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+    expect(first.contains(hit) || hit?.contains(first) === true).toBe(true);
+    expect(hit?.closest("[role=dialog]")).not.toBe(
+      screen.getByRole("dialog", { name: "Probe dialog", hidden: true }),
+    );
+  });
+  cleanup();
 });
 
 test("the menu, the popover and the select open their popups", async () => {
