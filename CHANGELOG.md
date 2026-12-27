@@ -8,15 +8,15 @@ version. The notes of the alpha versions are on
 
 ### Admin
 
-- Edits no longer disappear or overwrite someone else's. Unsaved role assignments stay when you look at another tab of a user, text typed while a save runs stays, and saving a record that someone changed in the meantime shows the conflict ([#92](https://github.com/oxleaf/cms/pull/92), [#THISPR](https://github.com/oxleaf/cms/pull/THISPR)).
-- While you create an item from a relation field, the picker behind it no longer takes clicks. One click there threw away what you had typed ([#THISPR](https://github.com/oxleaf/cms/pull/THISPR)).
-- Menus and popovers in a dialog, such as the link popover of a rich text field, open above it instead of beneath it ([#THISPR](https://github.com/oxleaf/cms/pull/THISPR)).
-- A dialog stays open while it saves. Leaving halfway could lose a new agent token, which shows only once ([#THISPR](https://github.com/oxleaf/cms/pull/THISPR)).
+- Edits no longer disappear or overwrite someone else's. Unsaved role assignments stay when you look at another tab of a user, text typed while a save runs stays, and saving a record that someone changed in the meantime shows the conflict ([#92](https://github.com/oxleaf/cms/pull/92), [#95](https://github.com/oxleaf/cms/pull/95)).
+- While you create an item from a relation field, the picker behind it no longer takes clicks. One click there threw away what you had typed ([#95](https://github.com/oxleaf/cms/pull/95)).
+- Menus and popovers in a dialog, such as the link popover of a rich text field, open above it instead of beneath it ([#95](https://github.com/oxleaf/cms/pull/95)).
+- A dialog stays open while it saves. Leaving halfway could lose a new agent token, which shows only once ([#95](https://github.com/oxleaf/cms/pull/95)).
 - Clearing the slug of a saved page shows an error. Before, the admin said that it was saved, while the page kept its old slug ([#88](https://github.com/oxleaf/cms/pull/88)).
 - When the admin, a picker or the search for a new parent page cannot load, you see the error and "Try again" instead of an empty screen or "Nothing found." ([#89](https://github.com/oxleaf/cms/pull/89), [#91](https://github.com/oxleaf/cms/pull/91), [#92](https://github.com/oxleaf/cms/pull/92)).
-- Pressing Enter while the search for a new parent page or a list filter runs no longer picks something that does not match ([#THISPR](https://github.com/oxleaf/cms/pull/THISPR)).
+- Pressing Enter while the search for a new parent page or a list filter runs no longer picks something that does not match ([#95](https://github.com/oxleaf/cms/pull/95)).
 - "Save and publish" on a narrow screen closes the preview when something is wrong, so that you see what to correct ([#92](https://github.com/oxleaf/cms/pull/92)).
-- Keyboard focus returns to where you were after "Discard changes?" and after a failed search ([#89](https://github.com/oxleaf/cms/pull/89), [#90](https://github.com/oxleaf/cms/pull/90), [#THISPR](https://github.com/oxleaf/cms/pull/THISPR)).
+- Keyboard focus returns to where you were after "Discard changes?" and after a failed search ([#89](https://github.com/oxleaf/cms/pull/89), [#90](https://github.com/oxleaf/cms/pull/90), [#95](https://github.com/oxleaf/cms/pull/95)).
 
 ## 0.1.0-beta.2
 
