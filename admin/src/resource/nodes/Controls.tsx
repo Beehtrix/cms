@@ -18,6 +18,7 @@ import { useSchema } from "../../data/schema";
 import { useSession, type SessionData } from "../../data/session";
 import type { LeafForm } from "../../form/model";
 import { t } from "../../i18n";
+import { focusedElement } from "../../lib/focus";
 import { AlertDialog } from "../../ui/AlertDialog";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -170,9 +171,7 @@ function FormDialog({
   );
   const close = () => {
     if (result === null && formRef.current?.dirty === true) {
-      // A press outside has already moved focus to the body, which is no place to return to.
-      const active = document.activeElement;
-      lastFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      lastFocus.current = focusedElement();
       setAsking(true);
       return;
     }

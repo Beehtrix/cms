@@ -7,6 +7,7 @@ import { useData } from "../../data/context";
 import { siteOf, useSchema, type ContentTypeDescription } from "../../data/schema";
 import { useVersionWatcher } from "../../data/version";
 import { pickLabel, t, useLanguage } from "../../i18n";
+import { focusedElement } from "../../lib/focus";
 import { isShortcut, ownKey } from "../../lib/shortcuts";
 import { AlertDialog } from "../../ui/AlertDialog";
 import { Button } from "../../ui/Button";
@@ -45,8 +46,7 @@ export function CreateSlideOver({
 
   const requestClose = () => {
     if (formRef.current?.getState().dirty === true) {
-      returnTo.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      returnTo.current = focusedElement();
       setAsking(true);
     } else {
       onCancel();
