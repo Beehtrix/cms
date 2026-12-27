@@ -4,7 +4,9 @@ What changes for people who use Oxleaf, newest first. The crates and the npm pac
 version. The notes of the alpha versions are on
 [GitHub](https://github.com/oxleaf/cms/releases).
 
-## Unreleased
+## 0.1.0-beta.3
+
+This beta moves Oxleaf to Laravel Rust 0.7 and fixes ways to lose edits in the admin.
 
 ### Upgrading from 0.1.0-beta.2
 
@@ -32,6 +34,8 @@ version. The notes of the alpha versions are on
 ### Framework
 
 - Oxleaf runs on Laravel Rust 0.7.0 ([#96](https://github.com/oxleaf/cms/pull/96)).
+
+[All changes since beta.2](https://github.com/oxleaf/cms/compare/v0.1.0-beta.2...v0.1.0-beta.3)
 
 ## 0.1.0-beta.2
 
