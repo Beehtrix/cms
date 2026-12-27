@@ -130,3 +130,44 @@ test("a press outside a changed slide-over keeps track of the focus", async () =
     cleanup();
   }
 });
+
+test("a slide-over that is creating its item stays open", async () => {
+  const saves: ((output: unknown) => void)[] = [];
+  const data = createDataStub({
+    leaf_create: () =>
+      new Promise((resolve) => {
+        saves.push(resolve);
+      }),
+    ref_summaries: () => Promise.resolve({ leaves: {}, assets: {} }),
+  });
+  const type = contentTypeOf(uxSchema, "category");
+  if (type === null) throw new Error("category");
+  const onCreated = vi.fn();
+  const onCancel = vi.fn();
+  render(
+    <FormProviders data={data}>
+      <CreateSlideOver
+        open
+        type={type}
+        site="demo-en"
+        parent={null}
+        onCreated={onCreated}
+        onCancel={onCancel}
+      />
+    </FormProviders>,
+  );
+  const user = userEvent.setup();
+  const slideOver = await screen.findByRole("dialog", { name: "Add category" });
+  await user.type(within(slideOver).getByRole("textbox", { name: "Title" }), "Seasonal");
+  await user.click(within(slideOver).getByRole("button", { name: "Create and select" }));
+  await waitFor(() => {
+    expect(data.calls).toHaveLength(1);
+  });
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  saves[0]?.({ leaf: "33333333-3333-4333-8333-333333333333", version: 1 });
+  await waitFor(() => {
+    expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+  expect(onCancel).not.toHaveBeenCalled();
+});

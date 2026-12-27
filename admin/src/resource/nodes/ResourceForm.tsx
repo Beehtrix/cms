@@ -53,6 +53,8 @@ export interface ResourceFormProps {
   onError: (error: AdminError) => void;
   /** The form, once made (a dialog asks it whether it is dirty). */
   onForm?: (form: LeafForm) => void;
+  /** A save starts or ends (a dialog stays open meanwhile, for a result that shows once). */
+  onSaving?: (saving: boolean) => void;
   /** Buttons after the submit button ("Cancel" of a dialog). */
   actions?: ReactNode;
   /** Field inputs the form does not render; their values come from `input`. */
@@ -249,6 +251,7 @@ export function ResourceForm(props: ResourceFormProps) {
     }
     busyRef.current = true;
     setBusy(true);
+    props.onSaving?.(true);
     setSummary([]);
     setWidgetRefusals([]);
     try {
@@ -309,6 +312,7 @@ export function ResourceForm(props: ResourceFormProps) {
     } finally {
       busyRef.current = false;
       setBusy(false);
+      props.onSaving?.(false);
     }
   };
 

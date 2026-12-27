@@ -45,7 +45,10 @@ export function CreateSlideOver({
   const returnTo = useRef<HTMLElement | null>(null);
 
   const requestClose = () => {
-    if (formRef.current?.getState().dirty === true) {
+    const state = formRef.current?.getState();
+    // Too late to discard: the item is being created, and then it is selected.
+    if (state !== undefined && (state.save.phase === "saving" || state.created !== null)) return;
+    if (state?.dirty === true) {
       returnTo.current = focusedElement();
       setAsking(true);
     } else {

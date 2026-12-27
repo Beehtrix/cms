@@ -1762,6 +1762,51 @@ async function renderWithAppRouter(options: {
   return { app, data, requests, queryClient };
 }
 
+test("a form that is saving stays open for a result that shows once", async () => {
+  const saves: ((output: unknown) => void)[] = [];
+  const item = resource({
+    index: table("token_list", {
+      columns: [column("text", "name", "Name")],
+      header_controls: [
+        control("dispatch", "Create token", {
+          action: "token_create",
+          form: form("token_create", [field("text", "name", "Name", { required: true })], {
+            title: text("Create token"),
+          }),
+          result: {
+            text: null,
+            member: "secret",
+            label: text("Token"),
+            copy: text("Copy token"),
+            copied: text("Token copied"),
+            done: text("Done"),
+          },
+        }),
+      ],
+    }),
+  });
+  renderIndex(item, EMPTY, {
+    answers: {
+      token_create: () =>
+        new Promise((resolve) => {
+          saves.push(resolve);
+        }),
+    },
+  });
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Create token" }));
+  const dialog = await screen.findByRole("dialog", { name: "Create token" });
+  await user.type(within(dialog).getByRole("textbox", { name: /Name/ }), "Bot");
+  await user.click(within(dialog).getByRole("button", { name: "Create" }));
+  await user.keyboard("{Escape}");
+  saves[0]?.({ secret: "oxl_abc", token: "t1" });
+  expect(await within(dialog).findByRole("textbox", { name: "Token" })).toHaveProperty(
+    "value",
+    "oxl_abc",
+  );
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
 test("AC-AVIEW-21 every way out of a show-once result reloads once and keeps the value nowhere", async () => {
   const item = resource({
     handle: "kit.tokens",
