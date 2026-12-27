@@ -829,6 +829,10 @@ function Editor({
                 panel: slotView(slot),
               }))}
             title={title}
+            onOpenSlug={() => {
+              // Beside the preview the slug sits in the closed "Details".
+              if (pane.open) setDetailsOpen(true);
+            }}
             readOnly={readOnly}
             editShared={mayEdit}
             groupName={place?.group.name ?? ""}

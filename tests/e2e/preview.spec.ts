@@ -382,6 +382,24 @@ test("on a narrow viewport a refused publish closes the preview and shows the pr
   await expect(summary).toBeFocused();
 });
 
+test("beside the preview the summary opens Details for a problem with the slug", async ({
+  page,
+}) => {
+  await loginAs(page, "ada");
+  await openEditor(page, ABOUT, "About us");
+  const slug = page.getByRole("textbox", { name: "Slug" });
+  await slug.fill("");
+  await openPreview(page);
+  await expect(slug).toBeHidden();
+
+  await page.getByRole("button", { name: "Save and publish" }).click();
+  await page
+    .getByRole("region", { name: "Fix 1 problem before publishing" })
+    .getByRole("link", { name: /^Slug/ })
+    .click();
+  await expect(slug).toBeFocused();
+});
+
 test("AC-PREV-14 the Dutch preview shows the Dutch page at its Dutch path", async ({ page }) => {
   await loginAs(page, "ada");
   await openEditor(page, HELLO_NL, "Hallo Oxleaf");
