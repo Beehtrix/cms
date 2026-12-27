@@ -27,6 +27,7 @@ import {
 } from "../../tests/stubs/resource";
 import { createRouterStub } from "../../tests/stubs/router";
 import { initialValues, inputOf } from "./fields";
+import { DetailSection } from "./nodes/Sections";
 import type { ResourceDescription, ResourceJson, TableJson } from "./types";
 import Detail from "../routes/resource.detail";
 import Form from "../routes/resource.form";
@@ -1979,4 +1980,61 @@ test("a related table reads as the index loader does, and a failed read offers T
   await user.click(within(alert).getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("No parts match these filters.")).toBeTruthy();
   expect(reads()).toHaveLength(3);
+});
+
+/** The answer of a table's read with one row. */
+const oneRow = (name: string) => ({ items: [{ id: "p1", name }], total: 1, page: 1 });
+
+test("a filtered related table reads again when the screen brings new rows", async () => {
+  const parts = table("kit_part_list", {
+    input: { item: { record: "id" } },
+    columns: [column("text", "name", "Part")],
+    filters: [
+      {
+        kind: "radio",
+        key: "active",
+        input: "active",
+        type: "boolean",
+        label: text("Status"),
+        options: {
+          fixed: [
+            ["", text("All")],
+            ["true", text("Active")],
+          ],
+        },
+      },
+    ],
+    empty: text("No parts yet."),
+  });
+  const data = createDataStub({ kit_part_list: () => Promise.resolve(oneRow(stored)) });
+  let stored = "Bolt";
+  const section = { kind: "related" as const, name: "parts", heading: text("Parts"), table: parts };
+  const item = resource({ title: "name" });
+  const ui = (loaded: unknown) => (
+    <ResourceProviders
+      data={data}
+      router={createRouterStub().router}
+      description={description([item])}
+    >
+      <DetailSection
+        section={section}
+        resource={item}
+        scope={{ record: { id: "r1" }, data: { related: { parts: loaded } } }}
+        recordId="r1"
+        detailRead={null}
+        heading={() => null}
+      />
+    </ResourceProviders>
+  );
+  const view = render(ui(oneRow("Bolt")));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("radio", { name: "Active" }));
+  await waitFor(() => {
+    expect(data.calls).toHaveLength(1);
+  });
+
+  stored = "Nut";
+  view.rerender(ui(oneRow("Nut")));
+  expect(await screen.findByRole("cell", { name: "Nut" })).toBeTruthy();
+  expect(data.calls).toHaveLength(2);
 });

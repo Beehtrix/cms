@@ -39,6 +39,7 @@ function RelatedTable({
   const read = useTableRows(
     table.read,
     query === null ? null : tableInput(table, resource, scope, query),
+    loaded,
   );
   const reload = () => {
     setQuery((current) => current ?? {});
