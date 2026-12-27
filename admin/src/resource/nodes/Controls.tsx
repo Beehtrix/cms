@@ -170,45 +170,45 @@ function FormDialog({
   );
   const close = () => {
     if (result === null && formRef.current?.dirty === true) {
-      lastFocus.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      // A press outside has already moved focus to the body, which is no place to return to.
+      const active = document.activeElement;
+      lastFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
       setAsking(true);
       return;
     }
     onClose();
   };
   return (
-    <>
-      <Dialog
-        open={open}
-        onOpenChange={(next) => {
-          if (!next) close();
-        }}
-        title={title}
-      >
-        {result ?? (
-          <ResourceForm
-            form={form}
-            resource={resource}
-            scope={scope}
-            input={{ ...input, ...fixed }}
-            hidden={Object.keys(fixed)}
-            record={record}
-            source={source ?? null}
-            idPrefix={idPrefix}
-            onForm={(made) => {
-              formRef.current = made;
-            }}
-            onDone={onDone}
-            onError={onError}
-            actions={
-              <Button type="button" variant="secondary" onClick={close}>
-                {t("common.cancel")}
-              </Button>
-            }
-          />
-        )}
-      </Dialog>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+      title={title}
+    >
+      {result ?? (
+        <ResourceForm
+          form={form}
+          resource={resource}
+          scope={scope}
+          input={{ ...input, ...fixed }}
+          hidden={Object.keys(fixed)}
+          record={record}
+          source={source ?? null}
+          idPrefix={idPrefix}
+          onForm={(made) => {
+            formRef.current = made;
+          }}
+          onDone={onDone}
+          onError={onError}
+          actions={
+            <Button type="button" variant="secondary" onClick={close}>
+              {t("common.cancel")}
+            </Button>
+          }
+        />
+      )}
+      {/* Inside the dialog, so that closing both returns focus to what opened the form. */}
       <AlertDialog
         open={asking}
         onOpenChange={(next) => {
@@ -239,7 +239,7 @@ function FormDialog({
           {t("discard.discard")}
         </Button>
       </AlertDialog>
-    </>
+    </Dialog>
   );
 }
 
