@@ -325,11 +325,29 @@ async fn ac_ares_19_the_core_screens_load_through_the_resource_loader() {
 async fn a_resource_screen_ignores_an_invalid_page_or_filter_value() {
     let app = TestApp::fixture(Fixture::Ux).await;
 
+    let all = get(&app, Some("ada"), "/admin/audit").await;
+    assert_eq!(all.status, 200, "{}", all.text());
+    let all_total = page(&all)["props"]["data"]["rows"]["total"].clone();
+    assert_eq!(all_total, 10);
+
     for path in [
         "/admin/audit?page=x",
         "/admin/audit?page=0",
+        "/admin/audit?page=5000000000",
         "/admin/audit?action=bogus",
+        "/admin/audit?action=gate.nope",
         "/admin/audit?site=bogus",
+    ] {
+        let response = get(&app, Some("ada"), path).await;
+        assert_eq!(response.status, 200, "{path}: {}", response.text());
+        let view = page(&response);
+        assert_eq!(view["view"], "resource.index", "{path}");
+        assert_eq!(
+            view["props"]["data"]["rows"]["total"], all_total,
+            "{path}: an ignored filter keeps every row"
+        );
+    }
+    for path in [
         "/admin/users?page=x",
         "/admin/trash?page=x",
         "/admin/trash?group=bogus",
@@ -346,7 +364,12 @@ async fn a_resource_screen_ignores_an_invalid_page_or_filter_value() {
     )
     .await;
     assert_eq!(valid.status, 200, "{}", valid.text());
-    assert_eq!(page(&valid)["view"], "resource.index");
+    let valid_view = page(&valid);
+    assert_eq!(valid_view["view"], "resource.index");
+    assert_eq!(
+        valid_view["props"]["data"]["rows"]["total"], 2,
+        "a valid filter narrows the rows"
+    );
 
     let trash = get(
         &app,
@@ -359,15 +382,14 @@ async fn a_resource_screen_ignores_an_invalid_page_or_filter_value() {
 
     // An audit code of a registered extension is a valid filter value.
     let extension = crate::schemas::mini_note_ext::build().await;
-    for path in [
+    let response = get(
+        &extension,
+        Some("mia"),
         "/admin/audit?page=1&action=gate.report_filed",
-        "/admin/audit?action=bogus",
-        "/admin/audit?page=x",
-    ] {
-        let response = get(&extension, Some("mia"), path).await;
-        assert_eq!(response.status, 200, "{path}: {}", response.text());
-        assert_eq!(page(&response)["view"], "resource.index", "{path}");
-    }
+    )
+    .await;
+    assert_eq!(response.status, 200, "{}", response.text());
+    assert_eq!(page(&response)["view"], "resource.index");
 }
 
 #[laravel::test]

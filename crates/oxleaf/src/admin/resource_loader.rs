@@ -302,10 +302,9 @@ async fn index_rows(scope: &Scope<'_, '_>, table: &Table) -> Result<Value, Error
     }
     if let Some(page) = request
         .query("page")
-        .and_then(|page| page.parse::<u64>().ok())
-        .filter(|page| *page >= 1)
+        .and_then(|page| page.parse::<std::num::NonZeroU32>().ok())
     {
-        input["page"] = json!(page);
+        input["page"] = json!(page.get());
     }
     if let Some((keys, default)) = &table.sort {
         let wanted = request.query("sort").filter(|sort| {
@@ -388,7 +387,9 @@ fn accepts(scope: &Scope<'_, '_>, filter: &Filter, value: &str) -> bool {
         Some(Options::Enum(family)) => describe::enum_values(family)
             .iter()
             .any(|wire| wire.as_str() == Some(value)),
-        Some(Options::AuditCodes) => value.parse::<crate::audit::AuditCode>().is_ok(),
+        Some(Options::AuditCodes) => value.parse::<crate::audit::AuditCode>().is_ok_and(|code| {
+            code.is_core() || scope.cx.runtime.extensions.knows_audit_code(value)
+        }),
         Some(Options::Sites) => scope.cx.runtime.sites.site(value).is_some(),
         Some(Options::SiteGroups) => scope.cx.runtime.sites.group(value).is_some(),
         Some(Options::Read { .. }) | None => true,
