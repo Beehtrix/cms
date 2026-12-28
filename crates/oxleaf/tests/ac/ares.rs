@@ -322,6 +322,55 @@ async fn ac_ares_19_the_core_screens_load_through_the_resource_loader() {
 }
 
 #[laravel::test]
+async fn a_resource_screen_ignores_an_invalid_page_or_filter_value() {
+    let app = TestApp::fixture(Fixture::Ux).await;
+
+    for path in [
+        "/admin/audit?page=x",
+        "/admin/audit?page=0",
+        "/admin/audit?action=bogus",
+        "/admin/audit?site=bogus",
+        "/admin/users?page=x",
+        "/admin/trash?page=x",
+        "/admin/trash?group=bogus",
+    ] {
+        let response = get(&app, Some("ada"), path).await;
+        assert_eq!(response.status, 200, "{path}: {}", response.text());
+        assert_eq!(page(&response)["view"], "resource.index", "{path}");
+    }
+
+    let valid = get(
+        &app,
+        Some("ada"),
+        "/admin/audit?page=1&action=created&site=demo-en&actor_type=person",
+    )
+    .await;
+    assert_eq!(valid.status, 200, "{}", valid.text());
+    assert_eq!(page(&valid)["view"], "resource.index");
+
+    let trash = get(
+        &app,
+        Some("ada"),
+        "/admin/trash?page=1&kind=asset&group=demo",
+    )
+    .await;
+    assert_eq!(trash.status, 200, "{}", trash.text());
+    assert_eq!(page(&trash)["view"], "resource.index");
+
+    // An audit code of a registered extension is a valid filter value.
+    let extension = crate::schemas::mini_note_ext::build().await;
+    for path in [
+        "/admin/audit?page=1&action=gate.report_filed",
+        "/admin/audit?action=bogus",
+        "/admin/audit?page=x",
+    ] {
+        let response = get(&extension, Some("mia"), path).await;
+        assert_eq!(response.status, 200, "{path}: {}", response.text());
+        assert_eq!(page(&response)["view"], "resource.index", "{path}");
+    }
+}
+
+#[laravel::test]
 async fn ac_ares_20_audit_actor_list_lists_users_by_name_then_their_tokens() {
     let app = TestApp::fixture(Fixture::Ux).await;
     let contract: Value = serde_json::from_str(
